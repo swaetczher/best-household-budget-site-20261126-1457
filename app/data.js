@@ -24,7 +24,7 @@ export const HEADLINE = {
 
 // BLS Consumer Expenditures 2025, average spending per consumer unit.
 // Share = annual / 81,905. "Other categories" is the derived remainder
-// (81,905 minus the named categories = $6,110) so the table adds to the total.
+// (81,905 minus the named categories = $1,110) so the table adds to the total.
 export const CATEGORIES = [
   { id: 'housing', name: 'Housing', annual: 27790, share: 33.9, change: '+5.8% YoY (significant)', note: 'Largest category. Driven by shelter +8.0%.', subs: [
     { name: 'Shelter', annual: 17626, note: 'Rent $6,272 (+10.8%); owned home $9,988 (+7.3%)' },
@@ -49,7 +49,7 @@ export const CATEGORIES = [
   { id: 'education', name: 'Education', annual: 1583, share: 1.9, change: '+0.9%', note: '', subs: [] },
   { id: 'other', name: 'All other goods & services', annual: 1335, share: 1.6, change: '—', note: '', subs: [] },
   { id: 'personal-care', name: 'Personal care', annual: 986, share: 1.2, change: '—', note: '', subs: [] },
-  { id: 'remainder', name: 'Other categories (remainder)', annual: 6110, share: 7.5, change: 'derived', note: 'Derived remainder: $81,905 total minus the named categories above. Not a BLS-published line.', derived: true, subs: [] },
+  { id: 'remainder', name: 'Other categories (remainder)', annual: 1110, share: 1.4, change: 'derived', note: 'Derived remainder: $81,905 total minus the named categories above ($1,110). Covers 3 BLS Table 1 lines not shown separately — Alcoholic beverages $630 + Reading $114 + Tobacco $365 = $1,109 (≈$1,110 rounding).', derived: true, subs: [] },
 ];
 
 export const TOTAL_SPENDING = 81905;
