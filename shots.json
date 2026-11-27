@@ -1,6 +1,1 @@
-[
-  {"file": "1-hero-kpi.jpg", "path": "#/", "viewport": {"width": 1440, "height": 900}},
-  {"file": "2-borrowing-calc.jpg", "path": "#/debt", "viewport": {"width": 1440, "height": 900}},
-  {"file": "3-quintile.jpg", "path": "#/spending", "viewport": {"width": 1440, "height": 900}},
-  {"file": "4-delinquency-mobile.jpg", "path": "#/debt", "viewport": {"width": 390, "height": 844}}
-]
+[{"file":"1-hero-kpi.jpg","path":"#/","viewport":{"height":800,"width":1280}},{"file":"2-borrowing-calc.jpg","path":"#/debt","viewport":{"height":800,"width":1280}},{"file":"3-quintile.jpg","path":"#/spending","viewport":{"height":800,"width":1280}},{"file":"4-delinquency-mobile.jpg","path":"#/debt","viewport":{"height":844,"width":390}}]
