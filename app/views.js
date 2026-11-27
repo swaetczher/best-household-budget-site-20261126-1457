@@ -1,242 +1,291 @@
-// HTML builders for the budget site. Every value comes from data.js;
-// nothing is fetched from the network.
+// View: render HTML per rute dari DATA. Semua teks/angka dari data.js.
+import { fmt$, fmtPct, money, monthly, perLabel } from "./main.js";
 
-import { CATEGORIES, DEBT, HEADLINE, META, QUINTILES, RULE_503020, SOURCES, THRIFTY, TOTAL_SPENDING, fmt, fmtMonthly } from './data.js';
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const pct1 = (v) => v.toFixed(1).replace(".", ",");
+const ratio = (a, b) => pct1((a / b) * 100);
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-const srcLink = (url, label) => `<a class="src" href="${esc(url)}" target="_blank" rel="noopener">Source ↗</a>`;
-
-export function kpiCards() {
-  const h = HEADLINE;
-  const cards = [
-    { id: 'total-spending', big: fmtMonthly(h.totalSpending.annual), per: '/month', label: 'Average total spending', detail: `${fmt(h.totalSpending.annual)}/year · ${h.totalSpending.change}`, period: h.totalSpending.period, copy: `${fmt(h.totalSpending.annual)} per year (${fmtMonthly(h.totalSpending.annual)} per month), 2025`, src: h.totalSpending.url },
-    { id: 'median-income', big: fmt(h.medianIncome.annual), per: '/year', label: 'Median household income', detail: `${fmt(h.medianIncome.monthly)}/month · ${h.medianIncome.change}`, period: h.medianIncome.period, copy: `${fmt(h.medianIncome.annual)} per year, 2025`, src: h.medianIncome.url },
-    { id: 'housing-share', big: '33.9%', per: 'of spending', label: 'Housing share', detail: `${fmt(27790)}/year (${fmtMonthly(27790)}/month) · +5.8% YoY`, period: '2025', copy: 'Housing 33.9% of spending, $27,790 per year, 2025', src: h.totalSpending.url },
-    { id: 'saving-rate', big: '4.1%', per: 'saving rate', label: 'Personal saving rate', detail: `${h.savingRate.change} · a macro flow, not a household balance`, period: h.savingRate.period, copy: 'Personal saving rate 4.1%, Oct 2026', src: h.savingRate.url },
-    { id: 'emergency-400', big: '63%', per: 'of adults', label: 'Could cover a $400 emergency in cash', detail: `${h.emergency400.change}`, period: h.emergency400.period, copy: '63% of adults could cover a $400 emergency in cash, 2025', src: h.emergency400.url },
-    { id: 'household-debt', big: '$19.1T', per: 'total debt', label: 'Household debt', detail: `${fmt(19.105 * 1000)} billion · ${h.householdDebt.change}`, period: h.householdDebt.period, copy: 'Household debt $19.105 trillion, Q3 2026', src: h.householdDebt.url },
-  ];
-  return cards.map((c) => `<article class="kpi-card" data-kpi="${c.id}">
-    <div class="kpi-big">${c.big} <span class="kpi-per">${c.per}</span></div>
-    <h3>${c.label}</h3>
-    <p>${c.detail}</p>
-    <div class="kpi-foot"><span class="kpi-period">${c.period}</span>
-    <button class="copy-btn" data-copy="${esc(c.copy)}" type="button">Copy figure</button>
-    ${srcLink(c.src)}</div>
-  </article>`).join('');
+function kpi(num, label, sub, src, hot = false) {
+  return `<div class="kpi${hot ? " hot" : ""}"><div class="num">${num}</div><div class="lbl">${label}</div><div class="sub">${sub}</div><div class="src">${src}</div></div>`;
+}
+function barRow(label, value, max, cls = "", valText = "") {
+  const w = Math.max(1.5, (value / max) * 100);
+  return `<div class="bar-row"><span>${label}</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${w}%"></div></div><span class="bar-val">${valText}</span></div>`;
+}
+function toolbar() {
+  return `<div class="toolbar"><button class="btn ghost" type="button" data-action="toggle-mode">Tampilkan ${"per bulan (÷12)"}</button>
+  <button class="btn ghost" type="button" data-action="dl-json">Unduh data (JSON)</button>
+  <button class="btn ghost" type="button" data-action="dl-csv">Unduh data (CSV)</button></div>`;
 }
 
-export function categoryRows(period) {
-  const money = (c) => (period === 'monthly' ? fmtMonthly(c.annual) : fmt(c.annual));
-  return CATEGORIES.map((c) => {
-    const subs = c.subs.length
-      ? `<tr class="sub-row" data-parent="${c.id}"><td colspan="4">${c.subs.map((s) => `<div class="sub"><span>${esc(s.name)}</span><span>${fmt(s.annual)}/yr · ${fmtMonthly(s.annual)}/mo${s.note ? ` · ${esc(s.note)}` : ''}</span></div>`).join('')}</td></tr>`
-      : '';
-    return `<tr class="cat-row" data-name="${esc(c.name.toLowerCase())}" data-annual="${c.annual}" data-share="${c.share}">
-      <td><strong>${esc(c.name)}</strong>${c.derived ? ' <span class="tag-derived">derived</span>' : ''}${c.subs.length ? ` <button class="sub-toggle" data-sub="${c.id}" type="button" aria-expanded="false">details +</button>` : ''}<div class="cat-note">${esc(c.note)}${c.change ? ` ${esc(c.change)}` : ''}</div></td>
-      <td class="num">${money(c)}</td>
-      <td class="num">${c.share.toFixed(1)}%</td>
-      <td><div class="bar"><div class="bar-fill" style="width:${Math.min(100, c.share * 2.5)}%"></div></div></td>
-    </tr>${subs}`;
-  }).join('');
-}
-
-export function chartBars(period) {
-  const money = (c) => (period === 'monthly' ? fmtMonthly(c.annual) : fmt(c.annual));
-  const top = [...CATEGORIES].sort((a, b) => b.annual - a.annual).slice(0, 8);
-  return top.map((c) => `<div class="chart-row"><span class="chart-label">${esc(c.name)}</span>
-    <div class="chart-track"><div class="chart-fill" style="width:${(c.share / 33.9 * 100).toFixed(1)}%"></div></div>
-    <span class="chart-value">${money(c)} · ${c.share.toFixed(1)}%</span></div>`).join('');
-}
-
-export function quintileRows() {
-  return QUINTILES.map((q, i) => `<tr data-quintile="${i}" data-income="${q.income}">
-    <td><strong>${q.label}</strong></td>
-    <td class="num">${fmt(q.income)}</td>
-    <td class="num">${fmt(q.spending)}</td>
-    <td class="num">${q.ratio}%</td>
-    <td>${esc(q.note)}</td>
-  </tr>`).join('');
-}
-
-export function debtBars() {
-  const max = DEBT.items[0].value;
-  return DEBT.items.map((d) => `<div class="chart-row"><span class="chart-label">${esc(d.name)}</span>
-    <div class="chart-track"><div class="chart-fill debt-fill" style="width:${(d.value / max * 100).toFixed(1)}%"></div></div>
-    <span class="chart-value">$${d.value}T${d.change ? ` · ${esc(d.change)}` : ''}</span></div>`).join('');
-}
-
-export function sourceList() {
-  return SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('');
-}
-
-export function page() {
+export function viewHome(D, st) {
+  const h = D.headline;
+  const top = [...D.categories].sort((a, b) => b.value - a.value).slice(0, 6);
+  const max = top[0].value;
   return `
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="#/">$ Household Budget <span>USA</span></a>
-    <nav>
-      <a href="#spending">Spending</a>
-      <a href="#calculator">Calculator</a>
-      <a href="#emergency">Emergency fund</a>
-      <a href="#debt">Debt</a>
-      <a href="#income">By income</a>
-      <a href="#notes">Data notes</a>
-    </nav>
-    <button id="theme-toggle" type="button" aria-label="Toggle dark mode">🌙 Dark</button>
-  </div>
-</header>
-
-<main class="wrap">
   <section class="hero">
-    <p class="eyebrow">United States · Data per ${META.updated}</p>
-    <h1>${META.title}</h1>
-    <p class="lede">${META.subtitle} Average spending <strong>${fmt(TOTAL_SPENDING)} a year</strong> ($6,825 a month). Median income <strong>${fmt(HEADLINE.medianIncome.annual)}</strong> — a full ${fmt(HEADLINE.avgIncome.annual - HEADLINE.medianIncome.annual)} below the average, because very high incomes pull the average up.</p>
-    <p class="badges"><span>Sources: BLS · Census · BEA · Federal Reserve · NY Fed · USDA</span><span>100% static — no tracking, no login, no network requests</span></p>
-    <div class="hero-calc">
-      <label for="hero-pay">Your monthly take-home pay</label>
-      <div class="hero-calc-row">
-        <span class="dollar">$</span>
-        <input id="hero-pay" type="number" min="0" step="50" value="6338" inputmode="decimal">
-        <span class="per">/month</span>
-        <a class="btn" href="#calculator">See my 50/30/20 budget ↓</a>
-      </div>
-      <p class="hint">Defaults to the U.S. median after-tax income ($6,338/month). The calculator below uses this number.</p>
+    <p class="kicker">Data per ${esc(D.updated)} · 63 angka resmi · 0 request eksternal</p>
+    <h1>${esc(D.title)}</h1>
+    <p class="lede">${esc(D.subtitle)} Rata-rata rumah tangga AS membelanjakan <strong>${fmt$(h.totalSpending)}/tahun (${fmt$(h.totalSpendingMonthly)}/bulan)</strong> — naik ${esc(h.totalChange)}.</p>
+    <div class="badges">${D.badges.map((b) => `<span class="badge">● ${esc(b)}</span>`).join("")}</div>
+    ${toolbar()}
+  </section>
+
+  <section class="kpis" aria-label="Angka utama">
+    ${kpi(fmt$(h.totalSpendingMonthly) + "/bln", "Total belanja rata-rata", "2025 · " + esc(h.totalChange), "BLS CES 2025")}
+    ${kpi(fmt$(h.medianIncome), "Median pendapatan", "Rata-rata $110.847 — selisih $23.387", "Census CPS ASEC 2025")}
+    ${kpi("33,9%", "Housing dari belanja", "$27.790/tahun — kategori terbesar", "BLS CES 2025")}
+    ${kpi(fmtPct(h.savingRate), "Personal saving rate", "Okt 2026 · Sep: 3,6%", "BEA")}
+    ${kpi(fmtPct(h.emergency400, 0), "Bisa bayar darurat $400", "12% tidak bisa bayar sama sekali", "Fed SHED 2025")}
+    ${kpi("$" + h.householdDebt.toFixed(1).replace(".", ",") + " T", "Total utang rumah tangga", "Q3 2026 · 5,0% menunggak", "NY Fed")}
+    ${kpi(fmtPct(h.povertyRate), "Tingkat kemiskinan", "Anak 13,4% — terendah sepanjang sejarah", "Census 2025", true)}
+    ${kpi(fmtPct(h.mortgageRate30y, 2), "KPR 30 tahun fixed", "25 Nov 2026 · 15 thn: 6,54%", "Freddie Mac PMMS", true)}
+    ${kpi(fmtPct(h.cardApr, 2), "Bunga kartu kredit", "Akun yang dikenai bunga · Agu 2026", "Fed G.19", true)}
+  </section>
+
+  <section class="card">
+    <h2>Ke mana uang pergi — 6 kategori terbesar</h2>
+    <p class="fine">BLS Consumer Expenditures 2025, ${perLabel()}. Housing + transportasi + makanan = <strong>63,4%</strong> pengeluaran.</p>
+    ${top.map((c) => barRow(c.label, c.value, max, "", money(c.value) + " · " + pct1(c.share) + "%")).join("")}
+    <p><a href="#/spending">Lihat tabel lengkap 14 kategori + sub-kategori →</a> · <a href="#/calculator">Hitung budgetmu (50/30/20) →</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Menurut penghasilan — jurang yang lebar</h2>
+    <p>Kuintil terbawah membelanjakan <strong>209,3%</strong> dari pendapatannya ($37.935 dari $18.125); kuintil teratas hanya 55,7%. <a href="#/spending">Tabel kuintil lengkap 5 baris →</a></p>
+    ${D.quintiles.map((q) => barRow(q.label, q.spending, 159512, q.income < q.spending ? "red" : "blue", fmt$(q.spending) + " / " + fmt$(q.income))).join("")}
+  </section>
+
+  <section class="card">
+    <h2>Utang: kredit masih mengalir, tunggakan naik</h2>
+    <p>Total utang <strong>$19,105 triliun</strong> (Q3 2026). Originasi KPR baru <strong>$595 miliar</strong> dalam satu kuartal — sementara <strong>5,0%</strong> utang sudah menunggak dan arus kartu kredit ke delinquency serius <strong>6,87%/tahun</strong>. <a href="#/debt">Delinquency + kalkulator bunga →</a></p>
+    <div class="grid3">
+      <div class="stat"><div class="n">22,36%</div>Bunga kartu kredit (akun yang dikenai bunga, Agu 2026)</div>
+      <div class="stat"><div class="n">11,90%</div>Bunga pinjaman pribadi 24 bulan — selisih 10,46 poin</div>
+      <div class="stat"><div class="n">7,21%</div>KPR 30 tahun fixed (25 Nov 2026)</div>
     </div>
   </section>
 
-  <section class="kpis" aria-label="Key figures">
-    ${kpiCards()}
-  </section>
-  <p class="avg-note"><strong>Average ≠ median.</strong> The average income ($110,847) is $23,387 above the median ($87,460). Averages are pulled up by very high incomes; the median is the middle household. <a href="#notes">Why this matters ↓</a></p>
-
-  <section id="spending" class="section">
-    <h2>Where the money goes</h2>
-    <p>Average spending per consumer unit, BLS Consumer Expenditures 2025. Total <strong>${fmt(TOTAL_SPENDING)}/year</strong> (${fmtMonthly(TOTAL_SPENDING)}/month), +4.3% from 2024 — statistically significant. CPI-U rose 2.6% over the same period, so real spending rose about 1.7%.</p>
-    <div class="controls">
-      <div class="seg" role="group" aria-label="Period">
-        <button id="per-year" type="button" class="seg-btn active">Per year</button>
-        <button id="per-month" type="button" class="seg-btn">Per month</button>
-      </div>
-      <input id="cat-search" type="search" placeholder="Search a category — try “food”" aria-label="Search categories">
-      <label class="check"><input id="show-subs" type="checkbox"> Show sub-categories</label>
-    </div>
-    <div class="chart" id="chart" aria-label="Largest spending categories">${chartBars('annual')}</div>
-    <table class="tbl" id="cat-table">
-      <thead><tr>
-        <th><button class="sort-btn" data-sort="name" type="button">Category ↕</button></th>
-        <th><button class="sort-btn" data-sort="annual" type="button">Amount ↕</button></th>
-        <th><button class="sort-btn" data-sort="share" type="button">Share ↕</button></th>
-        <th>Share of total</th>
-      </tr></thead>
-      <tbody id="cat-body">${categoryRows('annual')}</tbody>
-    </table>
-    <p class="table-foot" id="cat-count"></p>
-    <p class="table-foot">Monthly = annual ÷ 12. Shares are of the $81,905 total; they may not add to exactly 100% because of rounding. <a href="https://www.bls.gov/news.release/cesan.nr0.htm" target="_blank" rel="noopener">BLS release ↗</a></p>
+  <section class="card">
+    <h2>Siapa yang paling rentan</h2>
+    <p>Kemiskinan <strong>10,2%</strong>; ambang keluarga 4 orang <strong>$32.970/tahun</strong> vs median pasca-pajak $76.060. Yang bisa bayar darurat $400 tunai: umur 18–29 hanya <strong>45%</strong> vs 60+ <strong>78%</strong>; tanpa ijazah SMA <strong>26%</strong> vs sarjana+ <strong>81%</strong>. <a href="#/vulnerable">Selengkapnya →</a></p>
   </section>
 
-  <section id="calculator" class="section">
-    <h2>The 50/30/20 calculator — vs. American reality</h2>
-    <p>The <strong>50/30/20 rule</strong> is a rule of thumb from Warren &amp; Tyagi’s <em>All Your Worth</em> (2005), used in CFPB education material — <strong>not an official statistic</strong>. It says: 50% needs, 30% wants, 20% saving &amp; debt payoff, from take-home pay.</p>
-    <div class="calc-grid">
-      <div class="calc-box">
-        <label for="takehome">Monthly take-home pay ($)</label>
-        <input id="takehome" type="number" min="0" step="50" value="6338" inputmode="decimal">
-        <p class="hint">Median after-tax income: $76,060/year ($6,338/month). Average before-tax income: $110,847/year ($9,237/month).</p>
-        <div class="alloc" id="alloc"></div>
-        <p class="verdict" id="verdict"></p>
-      </div>
-      <div class="calc-box">
-        <h3>If you spent like the average household</h3>
-        <p class="hint">Same take-home pay, split by the actual BLS 2025 shares of spending.</p>
-        <div class="alloc" id="reality"></div>
-        <p class="verdict">${RULE_503020.realityNote}</p>
-      </div>
-    </div>
-  </section>
+  <section class="card">
+    <h2>Harga saat ini &amp; bantuan pangan</h2>
+    <p>Inflasi PCE <strong>3,8% YoY</strong> (inti 3,3%) vs target Fed 2%; CPI Okt 2026 <strong>+0,4% MoM</strong>. SNAP menjangkau <strong>42,1 juta orang</strong> (12,3% populasi) dengan manfaat rata-rata <strong>$187,94/orang/bulan ≈ $6,26/hari</strong>. <a href="#/vulnerable">Bantuan pangan + kalkulator SNAP →</a></p>
+  </section>`;
+}
 
-  <section id="emergency" class="section">
-    <h2>Emergency fund &amp; resilience</h2>
-    <div class="stat-trio">
-      <div class="stat"><span class="stat-big">63%</span><span>of adults could cover a $400 emergency in cash or equivalent — unchanged from 2024, down from a 68% peak in 2021. Ages 18–29: only 45%; ages 60+: 78%.</span></div>
-      <div class="stat"><span class="stat-big">55%</span><span>have a 3-month emergency fund — unchanged from 2024, down from 59% in 2021. Only 21% at incomes under $25k vs. 75% at $100k+.</span></div>
-      <div class="stat"><span class="stat-big">12%</span><span>could not pay $400 by any method. 30% could not cover 3 months by any method. (Federal Reserve SHED 2025.)</span></div>
-    </div>
-    <div class="calc-grid">
-      <div class="calc-box">
-        <label for="monthly-spend">Your monthly spending ($)</label>
-        <input id="monthly-spend" type="number" min="0" step="50" value="6825" inputmode="decimal">
-        <p class="hint">U.S. average: $6,825/month.</p>
-        <div class="alloc" id="emergency-out"></div>
-      </div>
-      <div class="calc-box">
-        <h3>About the saving rate</h3>
-        <p>The personal saving rate is <strong>4.1%</strong> (Oct 2026, BEA) — up from 3.6% in September. But it is a <strong>macro flow</strong> (total personal saving ÷ total national disposable income), not “the average household saves 4.1% of its pay” and not a savings balance. Don’t mix it with the SHED emergency-fund figures above.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="debt" class="section">
-    <h2>Household debt: $19.105 trillion</h2>
-    <p>NY Fed, Q3 2026 — ${DEBT.totalChange}. ${DEBT.delinquency}. These are <strong>national totals, not per-household debt</strong>.</p>
-    <div class="chart">${debtBars()}</div>
-    <p class="table-foot">Credit-card balances $1.285T (+$22B in the quarter). HELOCs $481B (+$23B, the largest rise since 2005). Components do not sum to the total; the rest is other debt.</p>
-  </section>
-
-  <section id="income" class="section">
-    <h2>By income: the gap is the story</h2>
-    <p>Drag the slider to your household’s annual income — the nearest quintile lights up. BLS CES 2025, Table 3. The lowest quintile spends <strong>209% of its income</strong>; the highest spends 56%.</p>
-    <label for="income-slider">Annual household income: <output id="income-out">$78,584</output></label>
-    <input id="income-slider" type="range" min="10000" max="300000" step="1000" value="78584">
-    <table class="tbl">
-      <thead><tr><th>Quintile</th><th>Income / year</th><th>Spending / year</th><th>Spending as % of income</th><th>What it means</th></tr></thead>
-      <tbody id="quintile-body">${quintileRows()}</tbody>
-    </table>
-    <p class="table-foot">Only the lowest, middle and highest quintiles are shown — the 2nd and 4th quintiles were not captured in this research and are not guessed here. <a href="#notes">Data notes ↓</a></p>
-    <p id="quintile-msg" class="verdict"></p>
-  </section>
-
-  <section id="food" class="section">
-    <h2>Food on a budget</h2>
-    <p>Food is <strong>${fmt(10633)}/year</strong> (${fmtMonthly(10633)}/month, 13.0% of spending): <strong>${fmt(6491)}</strong> at home ($541/month) and <strong>${fmt(4142)}</strong> away from home ($345/month) — about a 61/39 split. The USDA Thrifty Food Plan sets the maximum SNAP allotment for a family of four at <strong>${fmt(THRIFTY.familyOfFour)}/month</strong> (FY2026, from 1 Oct 2025). ${THRIFTY.note}</p>
-  </section>
-
-  <section id="notes" class="section">
-    <h2>Data notes — read this before trusting any budget site</h2>
-    <ul class="notes">
-      <li><strong>Average is not median.</strong> Average income $110,847 vs. median $87,460 — a $23,387 gap, because very high incomes pull the average up. This site shows both, side by side.</li>
-      <li><strong>Collection gap, Oct–Nov 2025.</strong> During the lapse in federal appropriations, the Census Bureau could not collect Consumer Expenditure data for October–November 2025; BLS applied a weight adjustment. The 2025 figures are official, but the method was not the same as in a normal year.</li>
-      <li><strong>2024 total revised.</strong> The 2024 total is $78,527 in the CES 2025 release (the CES 2024 release said $78,535; BLS notes post-publication corrections). Year-on-year +4.3% uses $78,527.</li>
-      <li><strong>50/30/20 is a rule of thumb, not a statistic.</strong> No survey “measures” it. Housing + transport + food alone are 63.4% of average spending, so the average household cannot hit a 50% needs target.</li>
-      <li><strong>The saving rate is a macro flow</strong> (national saving ÷ national disposable income), not a household savings balance.</li>
-      <li><strong>Debt is a national total</strong> ($19.105T). Dividing it by a household count needs a consistent denominator (BLS: 137,994,000 consumer units; Census: ~131 million households) — so no per-household debt figure is claimed here.</li>
-      <li><strong>“Consumer unit” (BLS) ≠ “household” (Census).</strong> BLS counts families, single people, or people sharing major expenses; Census counts households. They are not mixed in one sentence here.</li>
-      <li><strong>Thrifty Food Plan $994/month</strong> is the FY2026 maximum SNAP allotment for a family of four; monthly USDA figures move, so it is labelled with its effective date.</li>
-    </ul>
-  </section>
-
-  <section id="download" class="section">
-    <h2>Take the data with you</h2>
-    <p>Every figure on this page, as a file — no account, no request to a server.</p>
-    <div class="dl-row">
-      <button id="dl-json" type="button" class="btn">Download data (JSON)</button>
-      <button id="dl-csv" type="button" class="btn">Download data (CSV)</button>
-    </div>
-  </section>
-
-  <section id="sources" class="section">
-    <h2>Sources &amp; methodology</h2>
-    <p>All figures are official U.S. government statistics (public domain), accessed ${META.updated}. No figure on this page is invented; monthly figures are annual ÷ 12 and labelled as such; derived figures are labelled “derived”.</p>
-    <ol class="sources">${sourceList()}</ol>
-    <p class="disclaimer">Not financial advice. Figures describe the average and median U.S. household; your budget will differ.</p>
-  </section>
-</main>
-
-<footer class="foot">
-  <div class="wrap">
-    <p>The American Household Budget — data per ${META.updated} · Sources: BLS, Census, BEA, Federal Reserve, NY Fed, USDA.</p>
-    <p><a href="#/">Back to top ↑</a></p>
+export function viewSpending(D, st) {
+  const cats = [...D.categories];
+  const key = st.sortKey || "value", dir = st.sortDir || -1;
+  cats.sort((a, b) => key === "label" ? a.label.localeCompare(b.label) * dir : (a[key] - b[key]) * dir);
+  const sum = D.categories.reduce((s, c) => s + c.value, 0);
+  const shareSum = D.categories.reduce((s, c) => s + c.share, 0);
+  const rows = cats.map((c) => {
+    const subRows = (c.subs || []).map((s) => {
+      const inner = (s.subs || []).map((t) =>
+        `<tr class="sub2" data-label="${esc(t.label.toLowerCase())}"><td>${esc(t.label)}</td><td class="num">${money(t.value)}</td><td class="num">—</td><td>${esc(t.change || "")}</td></tr>`).join("");
+      return `<tr class="sub" data-label="${esc(s.label.toLowerCase())}"><td>${esc(s.label)}</td><td class="num">${money(s.value)}</td><td class="num">—</td><td>${esc(s.change || "")}</td></tr>` + inner;
+    }).join("");
+    return `<tr data-label="${esc(c.label.toLowerCase())}"><td><strong>${esc(c.label)}</strong>${c.note ? `<br><span class="fine">${esc(c.note)}</span>` : ""}</td><td class="num">${money(c.value)}</td><td class="num">${pct1(c.share)}%</td><td>${esc(c.change)}</td></tr>` + subRows;
+  }).join("");
+  return `
+  <h1>Pengeluaran lengkap — 14 kategori BLS 2025</h1>
+  <p>Total resmi <strong>${fmt$(D.totalOfficial)}/tahun (${fmt$(monthly(D.totalOfficial))}/bulan)</strong>. Klik header kolom untuk mengurutkan; ketik untuk mencari kategori. Jumlah komponen <strong>${fmt$(sum)}</strong> — selisih $1 dari total resmi karena pembulatan tiap komponen ke dolar terdekat (BLS); jumlah persentase ${pct1(shareSum)}% karena pembulatan satu desimal.</p>
+  <div class="toolbar">
+    <input type="text" id="spendFilter" placeholder="Cari kategori… (mis. makanan)" aria-label="Cari kategori">
+    <button class="btn ghost" type="button" data-action="toggle-mode">Tampilkan ${st.mode === "annual" ? "per bulan (÷12)" : "per tahun"}</button>
+    <button class="btn ghost" type="button" data-action="toggle-subs">Sembunyikan sub-kategori</button>
+    <button class="btn ghost" type="button" data-action="dl-json">Unduh data (JSON)</button>
+    <button class="btn ghost" type="button" data-action="dl-csv">Unduh data (CSV)</button>
   </div>
-</footer>`;
+  <div class="tablewrap"><table id="spendTable">
+    <thead><tr><th data-sort="label">Kategori ▾</th><th class="num" data-sort="value">Jumlah (${perLabel()}) ▾</th><th class="num" data-sort="share">Bagian ▾</th><th data-sort="change">Perubahan YoY</th></tr></thead>
+    <tbody>${rows}
+    <tr class="total"><td>TOTAL (resmi BLS)</td><td class="num">${money(D.totalOfficial)}</td><td class="num">100,0%</td><td>${esc(D.headline.totalChange)}</td></tr>
+    </tbody></table></div>
+  <p class="fine">Sumber: BLS, Consumer Expenditures 2025 (rilis 29 Okt 2026), Tabel 1 &amp; 2. “Signifikan” = signifikan secara statistik (95%) menurut BLS. Sub-kategori transportasi menjumlah $13.490 vs total kategori $13.492 (selisih $2, pembulatan BLS).</p>
+
+  <section class="card" id="quintile">
+    <h2>Menurut penghasilan — tabel kuintil lengkap (5 baris)</h2>
+    <p>BLS CES 2025, Tabel 3. “% pendapatan yang dibelanjakan” = belanja ÷ pendapatan (hitungan turunan).</p>
+    <div class="tablewrap"><table id="quintileTable">
+      <thead><tr><th>Kuintil</th><th class="num">Pendapatan (${perLabel()})</th><th class="num">Belanja (${perLabel()})</th><th class="num">% pendapatan yang dibelanjakan</th><th>Catatan</th></tr></thead>
+      <tbody>${D.quintiles.map((q) => `<tr data-qincome="${q.income}"><td><strong>${esc(q.label)}</strong></td><td class="num">${money(q.income)}</td><td class="num">${money(q.spending)}</td><td class="num">${ratio(q.spending, q.income)}%</td><td>${esc(q.note)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <label class="f" for="inQuintile">Geser pendapatanmu (tahunan) → sorot kuintil terdekat</label>
+    <input type="range" id="inQuintile" min="15000" max="300000" step="1000" value="78584">
+    <div id="outQuintile" aria-live="polite"></div>
+    <p class="fine">Median pendapatan rumah tangga (Census): $87.460/tahun. Median pasca-pajak: $76.060/tahun — angka paling dekat dengan “uang yang benar-benar masuk” untuk aturan 50/30/20.</p>
+  </section>`;
+}
+
+export function viewCalculator(D, st) {
+  const h = D.headline;
+  return `
+  <h1>Kalkulator budget — 5 alat, semua jalan di browser</h1>
+  <p>Semua hitungan memakai angka resmi di atas. Tidak ada data yang dikirim ke mana pun.</p>
+
+  <section class="card">
+    <h2>1 · Aturan 50/30/20 vs realita AS</h2>
+    <p class="fine">Aturan praktis (rule of thumb) dari buku <em>All Your Worth</em> (Warren &amp; Tyagi, 2005) — <strong>bukan statistik resmi</strong>. Basis default = median pasca-pajak $76.060/tahun = $6.338/bulan.</p>
+    <label class="f" for="in5030">Take-home pay bulanan ($)</label>
+    <input type="number" id="in5030" value="6338" min="1" step="1">
+    <div id="out5030" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Kalkulator dana darurat</h2>
+    <label class="f" for="inEmerg">Pengeluaran bulananmu ($)</label>
+    <input type="number" id="inEmerg" value="6825" min="1" step="1">
+    <div id="outEmerg" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Kalkulator SNAP vs belanja makanan nyata</h2>
+    <label class="f" for="inFamSize">Ukuran keluarga (orang)</label>
+    <input type="number" id="inFamSize" value="4" min="1" max="12" step="1">
+    <div id="outSnap" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>Kenapa 50/30/20 sulit dipenuhi?</h2>
+    <p>Rata-rata rumah tangga AS: housing $2.316/bulan saja sudah 36,6% dari median pasca-pajak $6.338/bulan. Tambah transportasi $1.124 dan makanan $886 — tiga kebutuhan ini sudah <strong>68,2%</strong> dari $6.338 (hitungan turunan). Itu sebabnya kalkulator di atas jujur menunjukkan kesenjangan, bukan pura-pura semua orang bisa 50%.</p>
+    <p><a href="#/data">Lihat semua sumber &amp; catatan data →</a></p>
+  </section>`;
+}
+
+export function viewDebt(D, st) {
+  const d = D.debt, r = D.rates;
+  return `
+  <h1>Utang: dua sisi</h1>
+  <p>Kredit masih mengalir deras — originasi KPR baru <strong>$595 miliar</strong> dalam satu kuartal — sementara <strong>${fmtPct(d.delinquency, 1)}</strong> total utang sudah menunggak (${esc(d.delinquencyChange)}). Total utang <strong>$${d.total.toFixed(3).replace(".", ",")} triliun</strong> (${esc(d.totalChange)}).</p>
+
+  <section class="card" id="borrowing">
+    <h2>Berapa biaya berutang — sekarang</h2>
+    <div class="grid3">
+      <div class="stat"><div class="n">${fmtPct(r.cardAprAssessed, 2)}</div>Bunga kartu kredit, akun yang dikenai bunga (Agu 2026, Fed G.19). Semua akun: ${fmtPct(r.cardAprAll, 2)}.</div>
+      <div class="stat"><div class="n">${fmtPct(r.personalLoan, 2)}</div>Bunga pinjaman pribadi 24 bulan (Agu 2026). Selisih vs kartu: <strong>10,46 poin</strong> (hitungan turunan).</div>
+      <div class="stat"><div class="n">${fmtPct(r.mortgage30y, 2)}</div>KPR 30 tahun fixed, 25 Nov 2026 (15 thn: ${fmtPct(r.mortgage15y, 2)}). Jejak Nov: ${r.mortgageTrail.map((t) => t.label + " " + fmtPct(t.value, 2)).join(" → ")}.</div>
+    </div>
+    <div class="callout red"><strong>Saldo kartu $5.000 setahun di 22,36% ≈ $1.118 bunga</strong> (bunga sederhana — hitungan turunan). Pinjaman pribadi $10.000/24 bulan di 11,90% ≈ $470/bulan, total bunga $1.286 (amortisasi standar, tanpa fee).</div>
+  </section>
+
+  <section class="card">
+    <h2>Kalkulator biaya bunga kartu kredit</h2>
+    <label class="f" for="inCardBal">Saldo kartu kredit ($)</label>
+    <input type="number" id="inCardBal" value="5000" min="0" step="100">
+    <label class="f" for="inCardApr">Bunga kartu (% per tahun)</label>
+    <input type="number" id="inCardApr" value="22.36" min="0" step="0.01">
+    <label class="f" for="inLoanApr">Bunga pinjaman pribadi pembanding (% per tahun)</label>
+    <input type="number" id="inLoanApr" value="11.9" min="0" step="0.01">
+    <div id="outCard" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>Kalkulator cicilan KPR</h2>
+    <label class="f" for="inHomePrice">Harga rumah ($)</label>
+    <input type="number" id="inHomePrice" value="400000" min="1" step="1000">
+    <label class="f" for="inDownPct">Uang muka / DP (%)</label>
+    <input type="number" id="inDownPct" value="20" min="0" max="99" step="1">
+    <label class="f" for="inMortRate">Bunga KPR (% per tahun)</label>
+    <input type="number" id="inMortRate" value="7.21" min="0" step="0.01">
+    <label class="f" for="inMortYears">Tenor (tahun)</label>
+    <input type="number" id="inMortYears" value="30" min="1" max="40" step="1">
+    <div id="outMort" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="delinquency">
+    <h2>Arus ke delinquency serius (90+ hari, tahunan)</h2>
+    <p class="fine">NY Fed, Household Debt and Credit Q3 2026 — tabel “Flow into Serious Delinquency”. Definisi: saldo yang <em>baru</em> menunggak 90+ hari, tahunan.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Jenis utang</th><th class="num">Q3 2026</th><th class="num">Setahun lalu</th><th>Δ (poin)</th></tr></thead>
+      <tbody>${d.flow.map((f) => {
+        const delta = f.prev === null ? "—" : (f.value - f.prev >= 0 ? "+" : "") + (f.value - f.prev).toFixed(2).replace(".", ",");
+        const cls = f.prev !== null && f.value > f.prev ? "red" : "";
+        return `<tr><td><strong>${esc(f.label)}</strong></td><td class="num ${cls}">${pct1(f.value)}%</td><td class="num">${f.prev === null ? "—" : pct1(f.prev) + "%"}</td><td>${delta}</td></tr>`;
+      }).join("")}</tbody>
+    </table></div>
+    <div class="callout"><strong>Student loan 14,26% → 7,72%:</strong> penurunan besar ini tercatat di tabel resmi NY Fed — tapi jangan ditafsirkan sebagai perbaikan permanen; periode ini mencakup dimulainya kembali penagihan/pelaporan pasca-jeda. <strong>KPR memburuk 1,28% → 1,60%.</strong></div>
+    <p>Saldo kartu yang masuk delinquency serius per tahun pada laju 6,87% ≈ <strong>$88 miliar/tahun</strong> (6,87% × $1,285T — hitungan turunan).</p>
+  </section>
+
+  <section class="card">
+    <h2>Saldo utang per produk (Q3 2026)</h2>
+    ${barRow("KPR", d.mortgage, d.mortgage, "blue", "$13,374 T")}
+    ${barRow("Kredit mobil", d.auto, d.mortgage, "", "$1,73 T")}
+    ${barRow("Student loan", d.student, d.mortgage, "", "$1,66 T")}
+    ${barRow("Kartu kredit", d.card, d.mortgage, "red", "$1,285 T")}
+    ${barRow("Utang lain (kartu retail + consumer finance)", d.other, d.mortgage, "", "$0,575 T")}
+    ${barRow("HELOC", d.heloc, d.mortgage, "amber", "$0,481 T")}
+    <p>HELOC: saldo +$23 miliar — kenaikan terbesar sejak 2005; limit HELOC +$31 miliar. Limit kartu kredit naik $115 miliar ke $5,674 triliun. Kredit revolving (G.19, Agu 2026): $1,352 triliun — berbeda dengan saldo kartu NY Fed $1,285T karena definisi (lihat catatan data).</p>
+  </section>`;
+}
+
+export function viewVulnerable(D, st) {
+  const p = D.poverty, f = D.pay400, s = D.snap;
+  return `
+  <h1>Siapa yang paling rentan</h1>
+  <p>Kemiskinan resmi <strong>${fmtPct(p.rate, 1)}</strong> (${esc(p.rateChange)}); kemiskinan anak <strong>${fmtPct(p.child, 1)}</strong> — ${esc(p.childNote)}. Supplemental Poverty Measure ${fmtPct(p.spm, 1)}. Ambang kemiskinan keluarga 4 orang: <strong>${fmt$(p.threshold4)}/tahun</strong> vs median pasca-pajak $76.060. Indeks Gini <strong>${String(p.gini).replace(".", ",")}</strong> (tidak berubah signifikan). Tanpa asuransi kesehatan sepanjang tahun: <strong>${fmtPct(p.uninsured, 1)}</strong> (${esc(p.uninsuredPeople)}). Ujung distribusi: pendapatan 10% teratas ${esc(p.top10)}; 10% terbawah ${esc(p.bottom10)}.</p>
+
+  <section class="card">
+    <h2>Median pendapatan menurut ras (2025)</h2>
+    ${D.medianByRace.map((r) => barRow(r.label, r.value, 126300, r.value < 80000 ? "red" : "", fmt$(r.value) + " · " + r.change)).join("")}
+    <p class="fine">Asia $126.300 dari presentasi Census; lainnya disilangkan dari 2 sumber sekunder yang mengutip rilis Census (lihat catatan data).</p>
+  </section>
+
+  <section class="card">
+    <h2>Darurat $400: bagaimana orang membayarnya</h2>
+    <p class="fine">Federal Reserve, SHED 2025. Cara-cara di bawah menjumlah 100%; terpisah dari itu, <strong>${f.cannotPay}% tidak bisa bayar sama sekali</strong>.</p>
+    ${f.methods.map((m) => barRow(m.label, m.value, 63, m.value === 63 ? "blue" : "", m.value + "%")).join("")}
+    <div class="callout red"><strong>${f.cannotPay}% dewasa tidak bisa membayar $400 dengan cara apa pun</strong> (turun sedikit dari 13% di 2024). Hanya <strong>${f.emergency5000}%</strong> bisa menutup darurat $5.000+ hanya dari tabungan (62% tidak bisa). Meski begitu, <strong>${f.doingOkay}%</strong> dewasa merasa “doing okay / living comfortably”.</div>
+  </section>
+
+  <section class="card">
+    <h2>Jurang umur, pendidikan, dan ras</h2>
+    <h3>Bisa bayar $400 tunai, menurut umur</h3>
+    ${f.byAgeCash.map((x) => barRow(x.label, x.value, 78, x.value < 60 ? "amber" : "blue", x.value + "%")).join("")}
+    <h3>Punya dana darurat 3 bulan, menurut umur</h3>
+    ${f.byAgeFund3mo.map((x) => barRow(x.label, x.value, 71, x.value < 50 ? "amber" : "blue", x.value + "%")).join("")}
+    <h3>Bisa bayar $400 tunai, menurut pendidikan</h3>
+    ${f.byEduCash.map((x) => barRow(x.label, x.value, 81, x.value < 50 ? "red" : "blue", x.value + "%")).join("")}
+    <h3>Bisa bayar $400 tunai, menurut ras</h3>
+    ${f.byRaceCash.map((x) => barRow(x.label, x.value, 77, x.value < 50 ? "red" : "blue", x.value + "%")).join("")}
+  </section>
+
+  <section class="card">
+    <h2>Harga saat ini &amp; bantuan pangan</h2>
+    <div class="grid3">
+      <div class="stat"><div class="n">${fmtPct(D.prices.pce, 1)}</div>Inflasi PCE YoY, Okt 2026 (inti ${fmtPct(D.prices.pceCore, 1)}; target Fed 2%). ${esc(D.prices.pceNote)}</div>
+      <div class="stat"><div class="n">+${fmtPct(D.prices.cpiMom, 1)}</div>CPI-U Okt 2026 MoM (Sep +${fmtPct(D.prices.cpiPrevMom, 1)}). ${esc(D.prices.cpiNote)}</div>
+      <div class="stat"><div class="n">${fmtPct(D.headline.savingRate, 1)}</div>Personal saving rate, Okt 2026 (tabungan $1,00 triliun). Aliran makro — bukan saldo tabungan.</div>
+    </div>
+    <h3>SNAP — ketahanan pangan (USDA ERS, FY2025)</h3>
+    <p><strong>${s.participants.toFixed(1).replace(".", ",")} juta orang/bulan</strong> (${pct1(s.participantsShare)}% populasi — satu dari delapan orang AS); belanja federal <strong>$${s.spending.toFixed(1).replace(".", ",")} miliar</strong>; manfaat rata-rata <strong>$${s.benefit.toFixed(2).replace(".", ",")}/orang/bulan ≈ $${s.benefitPerDay.toFixed(2).replace(".", ",")}/hari</strong> (hitungan turunan). Total belanja bantuan pangan USDA $${s.totalAssistance.toFixed(1).replace(".", ",")} miliar; WIC ${s.wic.toFixed(1).replace(".", ",")} juta peserta/bulan; gizi anak $${s.childNutrition.toFixed(1).replace(".", ",")} miliar.</p>
+    <p>Bandungkan: belanja makanan rata-rata CES $${s.cesFoodMonthly}/bulan per consumer unit (≈ $${s.cesFoodPerDay.toFixed(2)}/hari). <a href="#/calculator">Kalkulator SNAP vs belanja nyata →</a></p>
+    <p class="fine">Thrifty Food Plan = biaya belanja keluarga 4 orang (2 dewasa 20–50 thn + 2 anak 6–8 &amp; 9–11 thn); biaya TFP bulan Juni = manfaat SNAP maksimum keluarga 4 orang Okt–Sep berikutnya. TFP $994/bulan = maks. alokasi SNAP FY2026.</p>
+  </section>`;
+}
+
+export function viewData(D, st) {
+  return `
+  <h1>Sumber &amp; data — semua angka, semua sumber</h1>
+  <p>Data per <strong>${esc(D.updated)}</strong>. ${D.derived.length} hitungan turunan diberi label jelas — bukan angka resmi.</p>
+  ${toolbar()}
+  <section class="card">
+    <h2>Hitungan turunan (berlabel, bukan angka resmi)</h2>
+    <div class="tablewrap"><table><thead><tr><th>Hitungan</th><th class="num">Nilai</th><th>Catatan</th></tr></thead>
+    <tbody>${D.derived.map((x) => `<tr><td>${esc(x.label)}</td><td class="num"><strong>${typeof x.value === "number" ? x.value.toLocaleString("en-US") : esc(x.value)}</strong> ${esc(x.unit)}</td><td>${esc(x.note)}</td></tr>`).join("")}</tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>Sumber primer</h2>
+    <ul class="notes">${D.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join("")}</ul>
+    <p class="fine">Tautan di atas adalah sumbernya; site ini tidak memuat apa pun dari internet saat dibuka (0 request eksternal) — semua angka sudah inline di data.js.</p>
+  </section>
+  <section class="card">
+    <h2>Catatan data — dibaca jujur</h2>
+    <ol class="notes">${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ol>
+  </section>`;
 }

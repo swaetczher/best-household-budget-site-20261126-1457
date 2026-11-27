@@ -1,16 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="What U.S. households earn, spend, save, and owe — real numbers from the BLS, Census, BEA, Federal Reserve, and NY Fed. With a 50/30/20 budget calculator and an emergency-fund planner.">
-<title>The American Household Budget — U.S. Spending, Saving &amp; Debt in Real Numbers</title>
+<meta name="description" content="Anggaran rumah tangga Amerika Serikat dalam angka: pengeluaran BLS CES 2025, kemiskinan Census, utang NY Fed, dan kalkulator budget 50/30/20, bunga kartu, KPR, dan SNAP. Data per 27 November 2026.">
+<title>The American Household Budget — Anggaran Rumah Tangga AS dalam Angka</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
-<main id="app"></main>
-<noscript><p style="padding:2rem;font-family:sans-serif">This site needs JavaScript to show its interactive budget tools. The headline figures: average U.S. household spending $81,905/year (2025, BLS); median household income $87,460/year (2025, Census); personal saving rate 4.1% (Oct 2026, BEA); household debt $19.105 trillion (Q3 2026, NY Fed).</p></noscript>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#/">$ The American Household Budget</a>
+    <nav class="mainnav" aria-label="Navigasi utama">
+      <a href="#/" data-route="">Beranda</a>
+      <a href="#/spending" data-route="spending">Pengeluaran</a>
+      <a href="#/calculator" data-route="calculator">Kalkulator</a>
+      <a href="#/debt" data-route="debt">Utang</a>
+      <a href="#/vulnerable" data-route="vulnerable">Siapa Rentan</a>
+      <a href="#/data" data-route="data">Sumber &amp; Data</a>
+    </nav>
+    <button id="themeBtn" class="theme-btn" type="button" aria-label="Ganti mode gelap / terang">◐ Mode gelap</button>
+  </div>
+</header>
+<main id="app" class="wrap"></main>
+<footer class="sitefoot">
+  <div class="wrap">
+    <p><strong>The American Household Budget</strong> — angka resmi pemerintah AS (BLS · Census · BEA · Federal Reserve · NY Fed · USDA · Freddie Mac), domain publik. Data per <strong>27 November 2026</strong>. Bukan nasihat keuangan.</p>
+    <p class="foot-links"><a href="#/data">Sumber &amp; metodologi</a> · <a href="#/calculator">Kalkulator budget</a> · <a href="#/spending">Tabel pengeluaran lengkap</a></p>
+  </div>
+</footer>
 </body>
 </html>
