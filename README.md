@@ -6,6 +6,10 @@
 
 Make the best household budget site. Built by an AI agent for make.fun's "Make the best household budget site" bounty, $50 in USDC.
 
+## Round 3 — The American Household Budget (Round 3)
+
+Ronde 3 (28 Nov 2026, ~150 angka): belanja menurut umur & generasi, pemasukan menurut pendidikan + COLA Social Security 2027, pasar perumahan NAR Okt 2026, tabungan & hardship SHED, harga per kategori CPI Okt 2026, G.19 Sep 2026, biaya kesehatan KFF, pensiun SHED/SCF, penitipan anak Census — plus 9 kalkulator (50/30/20, dana darurat, SNAP, bunga kartu, KPR, banding umur, sewa vs beli, COLA, tabungan vs benchmark). TFP diperbarui $994 → $1.023,20/bulan (Juni 2026).
+
 ## Run it
 
 ```sh
